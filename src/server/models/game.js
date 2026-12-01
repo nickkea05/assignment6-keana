@@ -44,8 +44,8 @@ const Game = new Schema({
   moves: { type: Number, default: 0 },
 });
 
-Game.pre("validate", async function (next) {
-  this.start = Date.now();
+Game.pre("validate", async function () {
+  if (!this.start) this.start = Date.now();
 });
 
 export default mongoose.model("Game", Game);

@@ -99,6 +99,8 @@ const MyApp = () => {
 
   // Helper for when a user logs out
   const logOut = () => {
+    // End the session on the server
+    fetch("/v1/session", { method: "DELETE" });
     // Wipe localStorage
     localStorage.removeItem("user");
     // Reset user state

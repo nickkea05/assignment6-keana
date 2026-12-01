@@ -39,10 +39,10 @@ const HeaderLeft = ({ user }) => {
     <HeaderLeftBase>
       {user !== "" ? (
         <NavLink to={`/profile/${user}`}>
-          <h2>GrahamCard</h2>
+          <h2>Nick's Card Room</h2>
         </NavLink>
       ) : (
-        <h2>GrahamCard</h2>
+        <h2>Nick's Card Room</h2>
       )}
     </HeaderLeftBase>
   );

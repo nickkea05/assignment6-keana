@@ -12,6 +12,6 @@ const LandingBase = styled.div`
 
 export const Landing = () => (
   <LandingBase>
-    <h1 className="text-blue-800">This is my landing page!</h1>
+    <h1 className="text-blue-800">Welcome to Nick's Card Room</h1>
   </LandingBase>
 );

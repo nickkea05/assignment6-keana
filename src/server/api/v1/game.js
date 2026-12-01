@@ -7,6 +7,7 @@ import {
   shuffleCards,
   filterGameForProfile,
   filterMoveForResults,
+  validateMove,
 } from "../../solitare.js";
 import mongoose from "mongoose";
 
@@ -15,6 +16,62 @@ const newGameSchema = Joi.object({
   game: Joi.string().lowercase().required(),
   color: Joi.string().lowercase().required(),
   draw: Joi.any(),
+});
+
+const pileNames = [
+  "pile1",
+  "pile2",
+  "pile3",
+  "pile4",
+  "pile5",
+  "pile6",
+  "pile7",
+  "stack1",
+  "stack2",
+  "stack3",
+  "stack4",
+  "draw",
+  "discard",
+];
+
+// Schema for move validation
+const moveSchema = Joi.object({
+  cards: Joi.array()
+    .items(
+      Joi.object({
+        suit: Joi.string()
+          .valid("hearts", "spades", "diamonds", "clubs")
+          .required(),
+        value: Joi.alternatives()
+          .try(
+            Joi.number().integer().min(2).max(10),
+            Joi.string().valid(
+              "ace",
+              "jack",
+              "queen",
+              "king",
+              "2",
+              "3",
+              "4",
+              "5",
+              "6",
+              "7",
+              "8",
+              "9",
+              "10",
+            ),
+          )
+          .required(),
+      }),
+    )
+    .min(1)
+    .required(),
+  src: Joi.string()
+    .valid(...pileNames)
+    .required(),
+  dst: Joi.string()
+    .valid(...pileNames)
+    .required(),
 });
 
 export default (app) => {
@@ -99,6 +156,7 @@ export default (app) => {
         const state = game.state.toJSON();
         let results = filterGameForProfile(game);
         results.start = Date.parse(results.start);
+        results.drawCount = game.drawCount;
         results.cards_remaining =
           52 -
           (state.stack1.length +
@@ -115,6 +173,68 @@ export default (app) => {
     } catch (err) {
       console.log(`Game.get failure: ${err}`);
       res.status(404).send({ error: `unknown game: ${req.params.id}` });
+    }
+  });
+
+  /**
+   * Make a move in a game
+   *
+   * @param {req.params.id} Id of game to make the move in
+   * @param {req.body.cards} Cards being moved
+   * @param {req.body.src} Pile the cards are moved from
+   * @param {req.body.dst} Pile the cards are moved to
+   * @return {200 with the new game state}
+   */
+  app.put("/v1/game/:id", async (req, res) => {
+    if (!req.session.user)
+      return res.status(401).send({ error: "unauthorized" });
+
+    // Validate user input
+    let move;
+    try {
+      move = await moveSchema.validateAsync(req.body, { stripUnknown: true });
+    } catch (err) {
+      const message = err.details[0].message;
+      console.log(`Game.move validation failure: ${message}`);
+      return res.status(400).send({ error: message });
+    }
+
+    try {
+      const game = await Game.findById(req.params.id);
+      if (!game)
+        return res
+          .status(404)
+          .send({ error: `unknown game: ${req.params.id}` });
+      // Only the owner of the game may make moves in it
+      if (String(game.owner) !== String(req.session.user._id))
+        return res.status(403).send({ error: "forbidden" });
+      if (!game.active)
+        return res.status(400).send({ error: "game is no longer active" });
+
+      const result = validateMove(game.state, move, game.drawCount);
+      if (result.error) {
+        console.log(`Game.move invalid move: ${result.error}`);
+        return res.status(400).send({ error: result.error });
+      }
+
+      game.state = result.state;
+      game.moves += 1;
+      await game.save();
+      await new Move({
+        user: req.session.user._id,
+        game: game._id,
+        cards: move.cards.map((card) => ({ ...card, up: true })),
+        src: move.src,
+        dst: move.dst,
+      }).save();
+      res.status(200).send(result.state);
+    } catch (err) {
+      if (err.name === "CastError")
+        return res
+          .status(404)
+          .send({ error: `unknown game: ${req.params.id}` });
+      console.log(`Game.move failure: ${err}`);
+      res.status(500).send({ error: "failure making move" });
     }
   });
 

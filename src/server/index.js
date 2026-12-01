@@ -73,7 +73,7 @@ const setupServer = async () => {
   // Run the server itself
   let server;
   server = app.listen(port, () => {
-    console.log(`Assignment 4 ${env} listening on: ${server.address().port}`);
+    console.log(`Assignment 5 ${env} listening on: ${server.address().port}`);
   });
 };
 

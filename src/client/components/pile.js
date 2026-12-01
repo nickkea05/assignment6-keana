@@ -10,11 +10,12 @@ const CardImg = styled.img`
   width: 100%;
 `;
 
-export const Card = ({ card, top, left, onClick }) => {
+export const Card = ({ card, top, left, selected, onClick }) => {
   const source = card.up
     ? `/images/${card.value}_of_${card.suit}.png`
     : "/images/face_down.jpg";
   const style = { left: `${left}%`, top: `${top}%` };
+  if (selected) style.outline = "3px solid #f0c000";
   const id = `${card.suit}:${card.value}`;
   return <CardImg id={id} onClick={onClick} style={style} src={source} />;
 };
@@ -37,7 +38,12 @@ export const Pile = ({
   spacing = 8,
   horizontal = false,
   up,
+  selected,
   onClick,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
 }) => {
   const children = cards.map((card, i) => {
     const top = horizontal ? 0 : i * spacing;
@@ -49,12 +55,18 @@ export const Pile = ({
         up={up}
         top={top}
         left={left}
-        onClick={onClick}
+        selected={selected !== undefined && i >= selected}
       />
     );
   });
   return (
-    <PileBase>
+    <PileBase
+      onClick={onClick}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+      onDragEnd={onDragEnd}
+    >
       <PileFrame />
       {children}
     </PileBase>

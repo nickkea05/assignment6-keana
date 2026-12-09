@@ -1,6 +1,8 @@
 /* Copyright G. Hemingway, @2026 - All rights reserved */
 "use strict";
 
+import { fitsFoundation, fitsTableau } from "../shared/klondike.js";
+
 export const shuffleCards = (includeJokers = false) => {
   /* Return an array of 52 cards (if jokers is false, 54 otherwise). Carefully follow the instructions in the README */
   let cards = [];
@@ -64,26 +66,6 @@ export const initialState = () => {
   });
   return state;
 };
-
-const cardValues = [
-  "ace",
-  "2",
-  "3",
-  "4",
-  "5",
-  "6",
-  "7",
-  "8",
-  "9",
-  "10",
-  "jack",
-  "queen",
-  "king",
-];
-
-const rank = (card) => cardValues.indexOf(String(card.value)) + 1;
-
-const isRed = (card) => card.suit === "hearts" || card.suit === "diamonds";
 
 const sameCards = (requested, actual) =>
   requested.length === actual.length &&
@@ -156,18 +138,18 @@ export const validateMove = (currentState, requestedMove, drawCount = 1) => {
   if (dst.startsWith("stack")) {
     if (moving.length > 1)
       return { error: "only one card can be moved to a foundation" };
-    if (!top && rank(first) !== 1)
-      return { error: "a foundation must start with an ace" };
-    if (top && (first.suit !== top.suit || rank(first) !== rank(top) + 1))
-      return { error: "foundations build up by one in the same suit" };
-  } else {
-    if (!top && rank(first) !== 13)
-      return { error: "only a king can be moved to an empty pile" };
-    if (
-      top &&
-      (!top.up || isRed(first) === isRed(top) || rank(first) !== rank(top) - 1)
-    )
-      return { error: "piles build down by one in alternating colors" };
+    if (!fitsFoundation(first, top))
+      return {
+        error: top
+          ? "foundations build up by one in the same suit"
+          : "a foundation must start with an ace",
+      };
+  } else if (!fitsTableau(first, top)) {
+    return {
+      error: top
+        ? "piles build down by one in alternating colors"
+        : "only a king can be moved to an empty pile",
+    };
   }
 
   source.splice(start);
@@ -176,6 +158,32 @@ export const validateMove = (currentState, requestedMove, drawCount = 1) => {
   const exposed = source[source.length - 1];
   if (src.startsWith("pile") && exposed && !exposed.up) exposed.up = true;
   return { state };
+};
+
+/**
+ * Points a move earns, using the standard Klondike scoring: 10 for a card
+ * sent to a foundation, 5 for a discard played to the tableau or a tableau
+ * card turned face up, -15 for taking a card back off a foundation, and a
+ * penalty for turning the discard pile over (100 in Draw 1, 20 in Draw 3)
+ *
+ * @param {before} Piles before the move
+ * @param {move} { src, dst }
+ * @param {after} Piles after the move
+ * @param {drawCount} 1 or 3
+ * @return {Change in score}
+ */
+export const scoreMove = (before, { src, dst }, after, drawCount = 1) => {
+  let points = 0;
+  if (dst.startsWith("stack") && !src.startsWith("stack")) points += 10;
+  if (src === "discard" && dst.startsWith("pile")) points += 5;
+  if (src.startsWith("stack") && dst.startsWith("pile")) points -= 15;
+  if (src === "discard" && dst === "draw") points -= drawCount === 3 ? 20 : 100;
+  if (src.startsWith("pile")) {
+    const was = before[src][after[src].length - 1];
+    const now = after[src][after[src].length - 1];
+    if (was && now && !was.up && now.up) points += 5;
+  }
+  return points;
 };
 
 export const filterGameForProfile = (game) => ({

@@ -18,8 +18,20 @@ const User = new Schema({
   first_name: { type: String, default: "" },
   last_name: { type: String, default: "" },
   city: { type: String, default: "" },
-  hash: { type: String, required: true },
-  salt: { type: String, required: true },
+  // Accounts made through GitHub have no password of their own
+  github_id: { type: Number, index: { unique: true, sparse: true } },
+  hash: {
+    type: String,
+    required: function () {
+      return !this.github_id;
+    },
+  },
+  salt: {
+    type: String,
+    required: function () {
+      return !this.github_id;
+    },
+  },
   games: [{ type: Schema.Types.ObjectId, ref: "Game" }],
 });
 
@@ -41,6 +53,7 @@ User.virtual("password").set(function (password) {
 });
 
 User.method("authenticate", function (plainText) {
+  if (!this.hash) return false;
   return encryptPassword(this.salt, plainText) === this.hash;
 });
 

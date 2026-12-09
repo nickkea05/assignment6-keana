@@ -2,20 +2,31 @@
 "use strict";
 
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import {
   ErrorMessage,
+  GitHubLogin,
   FormBase,
   FormLabel,
   FormInput,
   FormButton,
+  FormPage,
+  Muted,
+  PageTitle,
+  Panel,
 } from "./shared.js";
+
+const githubErrors = {
+  failed: "GitHub login didn't go through. Try again.",
+  unavailable: "GitHub login isn't set up on this server.",
+};
 
 export const Login = (props) => {
   let navigate = useNavigate();
   let [username, setUser] = useState("");
   let [password, setPass] = useState("");
-  let [error, setError] = useState("");
+  const [params] = useSearchParams();
+  let [error, setError] = useState(githubErrors[params.get("github")] || "");
 
   const onSubmit = async (ev) => {
     ev.preventDefault();
@@ -44,33 +55,37 @@ export const Login = (props) => {
   }, []);
 
   return (
-    <div style={{ gridArea: "main" }}>
-      <ErrorMessage msg={error} />
-      <FormBase>
-        <FormLabel htmlFor="username">Username:</FormLabel>
-        <FormInput
-          id="username"
-          name="username"
-          type="text"
-          placeholder="Username"
-          value={username}
-          onChange={(ev) => setUser(ev.target.value.toLowerCase())}
-        />
+    <FormPage>
+      <Panel>
+        <PageTitle>Welcome back</PageTitle>
+        <Muted>Log in to pick up where you left off.</Muted>
+        <ErrorMessage msg={error} hide={error === ""} />
+        <GitHubLogin />
+        <FormBase>
+          <FormLabel htmlFor="username">Username</FormLabel>
+          <FormInput
+            id="username"
+            name="username"
+            type="text"
+            placeholder="Username"
+            value={username}
+            onChange={(ev) => setUser(ev.target.value.toLowerCase())}
+          />
 
-        <FormLabel htmlFor="password">Password:</FormLabel>
-        <FormInput
-          id="password"
-          name="password"
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={(ev) => setPass(ev.target.value)}
-        />
-        <div />
-        <FormButton id="submitBtn" onClick={onSubmit}>
-          Login
-        </FormButton>
-      </FormBase>
-    </div>
+          <FormLabel htmlFor="password">Password</FormLabel>
+          <FormInput
+            id="password"
+            name="password"
+            type="password"
+            placeholder="Password"
+            value={password}
+            onChange={(ev) => setPass(ev.target.value)}
+          />
+          <FormButton id="submitBtn" onClick={onSubmit}>
+            Log in
+          </FormButton>
+        </FormBase>
+      </Panel>
+    </FormPage>
   );
 };

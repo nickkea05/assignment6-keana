@@ -142,17 +142,21 @@ export default (app) => {
       // If no data, return 204
       if (!data) return res.status(204).end();
 
+      // Updates skip the model's save hook, so strip markup here as it would
+      for (const key of Object.keys(data))
+        data[key] = data[key].replace(/<(?:.|\n)*?>/gm, "").trim();
       const query = { username: req.session.user.username };
       try {
-        req.session.user = await User.findOneAndUpdate(
+        const user = await User.findOneAndUpdate(
           query,
           { $set: data },
-          { returnDocument: "after" },
+          { returnDocument: "after", runValidators: true },
         );
+        if (!user) return res.status(404).send({ error: "unknown user" });
         res.status(204).end();
       } catch (err) {
         console.log(
-          `User.update logged-in user not found: ${req.session.user.id}`,
+          `User.update failure for ${req.session.user.username}: ${err}`,
         );
         res.status(500).end();
       }

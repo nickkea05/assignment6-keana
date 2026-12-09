@@ -5,7 +5,16 @@ import React, { useState } from "react";
 import styled from "styled-components";
 import { useNavigate } from "react-router";
 
-import { ErrorMessage, FormButton } from "./shared.js";
+import {
+  ErrorMessage,
+  FormButton,
+  FormPage,
+  Muted,
+  PageTitle,
+  Panel,
+} from "./shared.js";
+import { Card } from "./card.js";
+import { backColors, colors, lift, radius } from "../theme.js";
 
 const gameNames = [
   "klondike",
@@ -16,57 +25,78 @@ const gameNames = [
   "hearts",
 ];
 
-const GameTypesBase = styled.div`
-  display: flex;
-  flex-direction: column;
-  margin-right: 1em;
-`;
-
-const GameTypes = ({ game, onChange }) => {
-  const games = gameNames.map((g, i) => (
-    <GameChoice key={i} game={g} selected={game === g} onChange={onChange} />
-  ));
-  return <GameTypesBase>{games}</GameTypesBase>;
-};
-
-const GameLabel = styled.label``;
-
-const GameTypeInput = styled.input``;
-
-const GameChoice = ({ game, selected, onChange }) => {
-  return (
-    <GameLabel>
-      <GameTypeInput
-        type="radio"
-        name="game"
-        value={game}
-        checked={selected}
-        onChange={onChange}
-      />
-      {game}
-    </GameLabel>
-  );
-};
-
-const StartBase = styled.div`
-  grid-area: main;
-  margin: 1em;
-`;
-
-const StartForm = styled.form`
-  display: flex;
-  margin: 1em;
-`;
-
-const StartOptions = styled.div`
-  display: flex;
-  flex-flow: column;
-  & > div {
-    margin-bottom: 1em;
+const Section = styled.div`
+  margin-bottom: 24px;
+  & > h4 {
+    margin-bottom: 8px;
+    color: ${colors.faint};
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0;
   }
-  & > div > label {
-    margin-right: 0.5em;
+`;
+
+// A segmented control: the set sits in a well, the chosen option is raised out of it
+const Options = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  background: ${colors.well};
+  border-radius: ${radius.control};
+`;
+
+const Option = styled.button`
+  flex: 1 0 auto;
+  height: 34px;
+  padding: 0 12px;
+  color: ${(props) => (props.$active ? colors.text : colors.muted)};
+  background: ${(props) => (props.$active ? colors.hover : "transparent")};
+  box-shadow: ${(props) => (props.$active ? lift.control : "none")};
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  text-transform: capitalize;
+  cursor: pointer;
+  transition:
+    background 0.18s,
+    color 0.18s;
+  &:hover:not(:disabled) {
+    color: ${colors.text};
   }
+  &:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+`;
+
+const Soon = styled.span`
+  margin-left: 6px;
+  color: ${colors.faint};
+  font-size: 11px;
+  text-transform: none;
+`;
+
+const Swatch = styled(Option)`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  & > i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: ${(props) => props.$swatch};
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  }
+`;
+
+const Preview = styled.div`
+  position: relative;
+  width: 88px;
+  aspect-ratio: 5 / 7;
+  margin: 20px auto 0;
 `;
 
 export const Start = () => {
@@ -74,7 +104,7 @@ export const Start = () => {
   let [state, setState] = useState({
     game: "klondike",
     draw: "Draw 1",
-    color: "Red",
+    color: "Blue",
   });
   let [error, setError] = useState("");
 
@@ -100,46 +130,77 @@ export const Start = () => {
     }
   };
 
-  const onChange = (ev) =>
-    setState({
-      ...state,
-      [ev.target.name]: ev.target.value,
-    });
+  const choose = (name, value) => (ev) => {
+    ev.preventDefault();
+    setState({ ...state, [name]: value });
+  };
 
   return (
-    <StartBase>
-      <ErrorMessage msg={error} />
-      <h4>Create New Game</h4>
-      <StartForm>
-        <GameTypes game={state.game} onChange={onChange} />
-        <StartOptions>
-          <div>
-            <label htmlFor="draw">Draw:</label>
-            <select
-              id="draw"
-              name="draw"
-              disabled={"hearts" === state.game}
-              onChange={onChange}
-            >
-              <option>Draw 1</option>
-              <option>Draw 3</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="color">Card Color:</label>
-            <select id="color" name="color" onChange={onChange}>
-              <option>Red</option>
-              <option>Green</option>
-              <option>Blue</option>
-              <option>Magical</option>
-            </select>
-          </div>
-        </StartOptions>
-      </StartForm>
-      <FormButton id="startBtn" onClick={onSubmit}>
-        Start
-      </FormButton>
-    </StartBase>
+    <FormPage>
+      <Panel>
+        <PageTitle>New game</PageTitle>
+        <Muted>Pick your rules and a deck, then deal.</Muted>
+        <ErrorMessage msg={error} hide={error === ""} />
+        <Section>
+          <h4>Game</h4>
+          <Options>
+            {gameNames.map((game) => (
+              <Option
+                key={game}
+                $active={state.game === game}
+                disabled={game !== "klondike"}
+                onClick={choose("game", game)}
+              >
+                {game}
+                {game !== "klondike" ? <Soon>soon</Soon> : null}
+              </Option>
+            ))}
+          </Options>
+        </Section>
+        <Section>
+          <h4>Draw</h4>
+          <Options>
+            {["Draw 1", "Draw 3"].map((draw) => (
+              <Option
+                key={draw}
+                $active={state.draw === draw}
+                onClick={choose("draw", draw)}
+              >
+                {draw}
+              </Option>
+            ))}
+          </Options>
+        </Section>
+        <Section>
+          <h4>Deck</h4>
+          <Options>
+            {["Blue", "Green", "Red", "Magical"].map((color) => (
+              <Swatch
+                key={color}
+                $active={state.color === color}
+                $swatch={backColors[color.toLowerCase()]}
+                onClick={choose("color", color)}
+              >
+                <i />
+                {color}
+              </Swatch>
+            ))}
+          </Options>
+          <Preview>
+            <Card
+              card={{ suit: "spades", value: "ace", up: false }}
+              back={state.color.toLowerCase()}
+              top={0}
+              left={0}
+              decorative
+            />
+          </Preview>
+        </Section>
+        <FormButton id="startBtn" onClick={onSubmit} style={{ width: "100%" }}>
+          Deal
+        </FormButton>
+      </Panel>
+    </FormPage>
   );
 };
 

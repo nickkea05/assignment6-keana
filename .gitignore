@@ -8,3 +8,9 @@ public/*
 *.txt
 .DS_Store
 package-lock.json
+.cursor/
+.claude/
+.devin/
+.impeccable/
+PRODUCT.md
+.env

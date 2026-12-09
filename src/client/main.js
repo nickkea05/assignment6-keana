@@ -1,18 +1,21 @@
 /* Copyright G. Hemingway, @2026 - All rights reserved */
 "use strict";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import styled from "styled-components";
-import { BrowserRouter, Navigate, NavLink, Route, Routes } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { LazyMotion, MotionConfig, domMax } from "motion/react";
 
 import "./base.css";
 import { Header } from "./components/header.js";
+import { Sidebar } from "./components/sidebar.js";
 import { Landing } from "./components/landing.js";
 import { Login } from "./components/login.js";
 import { Logout } from "./components/logout.js";
 import { Register } from "./components/register.js";
 import { Profile } from "./components/profile.js";
+import { Edit } from "./components/edit.js";
 import { Start } from "./components/start.js";
 import { Results } from "./components/results.js";
 import { Game } from "./components/game.js";
@@ -28,20 +31,28 @@ const defaultUser = {
 
 const GridBase = styled.div`
   display: grid;
-  grid-template-columns: 1fr;
-  grid-template-rows: auto auto auto;
+  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
   grid-template-areas:
-    "hd"
-    "main"
-    "ft";
-
-  @media (min-width: 500px) {
-    grid-template-columns: 40px 50px 1fr 50px 40px;
-    grid-template-rows: auto auto auto;
+    "sb hd"
+    "sb main";
+  min-height: 100vh;
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
-      "hd hd hd hd hd"
-      "sb sb main main main"
-      "ft ft ft ft ft";
+      "hd"
+      "main";
+  }
+`;
+
+const Main = styled.main`
+  grid-area: main;
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 28px 32px 48px;
+  @media (max-width: 900px) {
+    padding: 20px 16px 40px;
   }
 `;
 
@@ -54,7 +65,7 @@ const GridBase = styled.div`
  */
 const ReqUser = ({ user, children }) =>
   !user || user.username === "" ? (
-    <NavLink to={"/login"} replace={true} />
+    <Navigate to={"/login"} replace={true} />
   ) : (
     children
   );
@@ -107,37 +118,74 @@ const MyApp = () => {
     setState(defaultUser);
   };
 
+  // The server's session decides who is logged in: it drops a saved login
+  // that has expired, and picks up one made through GitHub
+  useEffect(() => {
+    fetch("/v1/session").then(async (res) => {
+      const { username } = res.ok ? await res.json() : {};
+      if (username === (state.username || null)) return;
+      if (username) return logIn(username);
+      localStorage.removeItem("user");
+      setState(defaultUser);
+    });
+  }, []);
+
   return (
-    <BrowserRouter>
-      <GridBase>
-        <Header user={state.username} email={state.primary_email} />
-        <Routes>
-          <Route index element={<Landing />} />
-          <Route path="/login" element={<Login logIn={logIn} />} />
-          <Route path="/logout" element={<Logout logOut={logOut} />} />
-          <Route
-            path="/register"
-            element={
-              <CheckRegister loggedIn={loggedIn()} username={state.username} />
-            }
-          />
-          <Route
-            path="/profile/:username"
-            element={<Profile currentUser={state.username} />}
-          />
-          <Route
-            path="/start"
-            element={
-              <ReqUser user={state}>
-                <Start />
-              </ReqUser>
-            }
-          />
-          <Route path="/game/:id" element={<Game user={state} />} />
-          <Route path="/results/:id" element={<Results user={state} />} />
-        </Routes>
-      </GridBase>
-    </BrowserRouter>
+    <LazyMotion features={domMax} strict>
+      <MotionConfig reducedMotion="user">
+        <BrowserRouter>
+          <GridBase>
+            <Sidebar user={state.username} />
+            <Header
+              user={state.username}
+              email={state.primary_email}
+              name={state.first_name}
+            />
+            <Main>
+              <Routes>
+                <Route index element={<Landing user={state.username} />} />
+                <Route path="/login" element={<Login logIn={logIn} />} />
+                <Route path="/logout" element={<Logout logOut={logOut} />} />
+                <Route
+                  path="/register"
+                  element={
+                    <CheckRegister
+                      loggedIn={loggedIn()}
+                      username={state.username}
+                    />
+                  }
+                />
+                <Route
+                  path="/profile/:username"
+                  element={<Profile currentUser={state.username} />}
+                />
+                <Route
+                  path="/edit"
+                  element={
+                    <ReqUser user={state}>
+                      <Edit
+                        user={state}
+                        onSaved={() => logIn(state.username)}
+                      />
+                    </ReqUser>
+                  }
+                />
+                <Route
+                  path="/start"
+                  element={
+                    <ReqUser user={state}>
+                      <Start />
+                    </ReqUser>
+                  }
+                />
+                <Route path="/game/:id" element={<Game user={state} />} />
+                <Route path="/results/:id" element={<Results user={state} />} />
+              </Routes>
+            </Main>
+          </GridBase>
+        </BrowserRouter>
+      </MotionConfig>
+    </LazyMotion>
   );
 };
 

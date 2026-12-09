@@ -7,6 +7,7 @@
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.5",
     "body-parser": "^2.2.0",
+    "connect-mongo": "^6.0.0",
     "connect-redis": "^10.0.0",
     "css-loader": "^7.1.5",
     "express": "^5.1.0",
@@ -15,6 +16,7 @@
     "md5": "^2.3.0",
     "mongoose": "^9.12.1",
     "morgan": "^1.10.0",
+    "motion": "^15.0.2",
     "postcss": "^8.5.32",
     "postcss-loader": "^8.2.1",
     "redis": "^6.3.1",
@@ -28,7 +30,7 @@
   },
   "scripts": {
     "build": "webpack",
-    "start": "node --watch ./src/server/index.js",
+    "start": "node --env-file-if-exists=.env --watch ./src/server/index.js",
     "start-test": "cross-env NODE_ENV=test node ./src/server/index.js",
     "test": "cross-env NODE_ENV=test node --test --test-concurrency=1"
   },

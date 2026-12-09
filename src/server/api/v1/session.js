@@ -32,7 +32,11 @@ export default (app) => {
         else if (await user.authenticate(data.password)) {
           // Regenerate session when signing in to prevent fixation
           req.session.regenerate(() => {
-            req.session.user = user;
+            req.session.user = {
+              _id: user._id,
+              username: user.username,
+              primary_email: user.primary_email,
+            };
             console.log(`Session.login success: ${req.session.user.username}`);
             // If a match, return 201:{ username, primary_email }
             res.status(200).send({
@@ -54,6 +58,16 @@ export default (app) => {
       console.log(`Session.login validation failure: ${message}`);
       res.status(400).send({ error: message });
     }
+  });
+
+  /**
+   * Who is logged in on this session. Always 200, so a logged-out check is
+   * not reported as a failed request.
+   *
+   * @return { 200, {username} } with username null if nobody is
+   */
+  app.get("/v1/session", (req, res) => {
+    res.status(200).send({ username: req.session.user?.username || null });
   });
 
   /**

@@ -3,71 +3,75 @@
 
 import React from "react";
 import styled from "styled-components";
-
-const CardImg = styled.img`
-  position: absolute;
-  height: auto;
-  width: 100%;
-`;
-
-export const Card = ({ card, top, left, selected, onClick }) => {
-  const source = card.up
-    ? `/images/${card.value}_of_${card.suit}.png`
-    : "/images/face_down.jpg";
-  const style = { left: `${left}%`, top: `${top}%` };
-  if (selected) style.outline = "3px solid #f0c000";
-  const id = `${card.suit}:${card.value}`;
-  return <CardImg id={id} onClick={onClick} style={style} src={source} />;
-};
+import { Card } from "./card.js";
+import { colors, lift } from "../theme.js";
 
 const PileBase = styled.div`
   margin: 5px;
   position: relative;
   display: inline-block;
-  border: dashed 2px #808080;
-  border-radius: 5px;
   width: 12%;
+  border-radius: 8%/5.7%;
+  background: ${colors.well};
+  box-shadow: ${lift.well};
 `;
 
 const PileFrame = styled.div`
   margin-top: 140%;
 `;
 
+const PileLabel = styled.div`
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.09);
+  font-size: 1.5em;
+  font-weight: 600;
+  pointer-events: none;
+`;
+
+// Vertical offset (percent of pile height) of face-down and face-up cards
+const downOffset = 5;
+const upOffset = 14;
+
 export const Pile = ({
+  name,
   cards = [],
   spacing = 8,
-  horizontal = false,
-  up,
+  label,
+  back,
+  deal,
   selected,
+  dragFrom,
+  drag,
+  held,
   onClick,
-  onDragStart,
-  onDragOver,
-  onDrop,
-  onDragEnd,
+  onPointerDown,
 }) => {
+  let top = 0;
   const children = cards.map((card, i) => {
-    const top = horizontal ? 0 : i * spacing;
-    const left = horizontal ? i * spacing : 0;
+    const cardTop = top;
+    if (spacing) top += card.up ? upOffset : downOffset;
     return (
       <Card
-        key={i}
+        key={`${card.suit}:${card.value}`}
         card={card}
-        up={up}
-        top={top}
-        left={left}
+        top={cardTop}
+        left={0}
+        back={back}
+        deal={deal === undefined ? undefined : deal + i * 0.035}
         selected={selected !== undefined && i >= selected}
+        drag={dragFrom !== undefined && i >= dragFrom ? drag : undefined}
+        held={held}
       />
     );
   });
   return (
-    <PileBase
-      onClick={onClick}
-      onDragStart={onDragStart}
-      onDragOver={onDragOver}
-      onDrop={onDrop}
-      onDragEnd={onDragEnd}
-    >
+    <PileBase data-pile={name} onClick={onClick} onPointerDown={onPointerDown}>
       <PileFrame />
+      {cards.length === 0 && label ? <PileLabel>{label}</PileLabel> : null}
       {children}
     </PileBase>
   );

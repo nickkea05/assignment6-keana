@@ -6,6 +6,7 @@ import express from "express";
 import bodyParser from "body-parser";
 import logger from "morgan";
 import session from "express-session";
+import MongoStore from "connect-mongo";
 import mongoose from "mongoose";
 import envConfig from "simple-env-config";
 
@@ -25,14 +26,17 @@ const setupServer = async () => {
 
   // Setup our Express pipeline
   let app = express();
+  // Behind nginx, so the original protocol and host come from its headers
+  app.set("trust proxy", 1);
   app.use(logger("dev"));
   app.use(express.static(path.join(__dirname, "../../public")));
-  // Setup pipeline session support
+  // Setup pipeline session support, kept in Mongo so logins survive restarts
   app.store = session({
     name: "session",
     secret: "grahamcardrules",
     resave: false,
     saveUninitialized: false,
+    store: MongoStore.create({ mongoUrl: conf.mongodb }),
     cookie: {
       path: "/",
     },

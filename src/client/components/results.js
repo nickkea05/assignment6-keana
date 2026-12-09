@@ -5,7 +5,15 @@ import React, { useState, useEffect } from "react";
 import { NavLink, useParams } from "react-router";
 import styled from "styled-components";
 
-import { ErrorMessage, InfoBlock, InfoData, InfoLabels } from "./shared.js";
+import {
+  ErrorMessage,
+  InfoBlock,
+  InfoData,
+  InfoLabels,
+  PageTitle,
+  Panel,
+  Table,
+} from "./shared.js";
 
 const Move = ({ move, index }) => {
   const duration = Date.now() - move.date;
@@ -21,12 +29,7 @@ const Move = ({ move, index }) => {
   );
 };
 
-const MovesListTable = styled.table`
-  margin: 1em;
-  width: 90%;
-  min-height: 4em;
-  border: 1px solid black;
-  text-align: center;
+const MovesListTable = styled(Table)`
   @media (max-width: 499px) {
     & > tbody > tr > td:nth-of-type(2),
     & > thead > tr > th:nth-of-type(2) {
@@ -80,7 +83,8 @@ const ResultsBase = styled.div`
   grid-area: main;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  gap: 1.5em;
+  padding: 2em 1.5em;
 `;
 
 export const Results = () => {
@@ -110,9 +114,13 @@ export const Results = () => {
   return (
     <ResultsBase>
       <ErrorMessage msg={error} hide={true} />
-      <h4>Game Detail</h4>
-      <GameDetail {...game} />
-      <MovesList moves={game.moves} />
+      <Panel>
+        <PageTitle>Game detail</PageTitle>
+        <GameDetail {...game} />
+      </Panel>
+      <Panel>
+        <MovesList moves={game.moves} />
+      </Panel>
     </ResultsBase>
   );
 };

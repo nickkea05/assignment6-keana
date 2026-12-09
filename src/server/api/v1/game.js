@@ -7,9 +7,11 @@ import {
   shuffleCards,
   filterGameForProfile,
   filterMoveForResults,
+  scoreMove,
   validateMove,
 } from "../../solitare.js";
 import mongoose from "mongoose";
+import { isWon } from "../../../shared/klondike.js";
 
 // Schema for new game validation
 const newGameSchema = Joi.object({
@@ -156,7 +158,9 @@ export default (app) => {
         const state = game.state.toJSON();
         let results = filterGameForProfile(game);
         results.start = Date.parse(results.start);
+        results.end = game.end ? game.end.valueOf() : null;
         results.drawCount = game.drawCount;
+        results.color = game.color;
         results.cards_remaining =
           52 -
           (state.stack1.length +
@@ -217,8 +221,18 @@ export default (app) => {
         return res.status(400).send({ error: result.error });
       }
 
+      const before = game.state.toJSON();
+      game.score = Math.max(
+        0,
+        game.score + scoreMove(before, move, result.state, game.drawCount),
+      );
       game.state = result.state;
       game.moves += 1;
+      if (isWon(result.state)) {
+        game.active = false;
+        game.won = true;
+        game.end = Date.now();
+      }
       await game.save();
       await new Move({
         user: req.session.user._id,
@@ -227,7 +241,7 @@ export default (app) => {
         src: move.src,
         dst: move.dst,
       }).save();
-      res.status(200).send(result.state);
+      res.status(200).send({ ...result.state, score: game.score });
     } catch (err) {
       if (err.name === "CastError")
         return res
@@ -235,6 +249,42 @@ export default (app) => {
           .send({ error: `unknown game: ${req.params.id}` });
       console.log(`Game.move failure: ${err}`);
       res.status(500).send({ error: "failure making move" });
+    }
+  });
+
+  /**
+   * End a game the player has given up on
+   *
+   * @param {req.params.id} Id of the game to end
+   * @return {200 with { active, end }}
+   */
+  app.put("/v1/game/:id/end", async (req, res) => {
+    if (!req.session.user)
+      return res.status(401).send({ error: "unauthorized" });
+    try {
+      const game = await Game.findById(req.params.id);
+      if (!game)
+        return res
+          .status(404)
+          .send({ error: `unknown game: ${req.params.id}` });
+      if (String(game.owner) !== String(req.session.user._id))
+        return res.status(403).send({ error: "forbidden" });
+      if (game.active) {
+        game.active = false;
+        game.end = Date.now();
+        await game.save();
+      }
+      res.status(200).send({
+        active: game.active,
+        end: game.end ? game.end.valueOf() : null,
+      });
+    } catch (err) {
+      if (err.name === "CastError")
+        return res
+          .status(404)
+          .send({ error: `unknown game: ${req.params.id}` });
+      console.log(`Game.end failure: ${err}`);
+      res.status(500).send({ error: "failure ending game" });
     }
   });
 

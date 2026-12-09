@@ -29,7 +29,8 @@
     "webpack-cli": "^7.3.1"
   },
   "scripts": {
-    "build": "webpack",
+    "build": "webpack --mode production --no-devtool",
+    "dev": "webpack --watch",
     "start": "node --env-file-if-exists=.env --watch ./src/server/index.js",
     "start-test": "cross-env NODE_ENV=test node ./src/server/index.js",
     "test": "cross-env NODE_ENV=test node --test --test-concurrency=1"

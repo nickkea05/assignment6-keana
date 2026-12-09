@@ -98,6 +98,7 @@ export const Register = () => {
           <FormInput
             id="username"
             name="username"
+            autoComplete="username"
             placeholder="Username"
             onChange={onChange}
             value={state.username}
@@ -144,6 +145,7 @@ export const Register = () => {
             id="password"
             name="password"
             type="password"
+            autoComplete="new-password"
             placeholder="Password"
             onChange={onChange}
             value={state.password}

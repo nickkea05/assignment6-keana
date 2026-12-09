@@ -93,7 +93,6 @@ const MyApp = () => {
   // If the user has logged in, grab info from sessionStorage
   const data = localStorage.getItem("user");
   let [state, setState] = useState(data ? JSON.parse(data) : defaultUser);
-  console.log(`Starting as user: ${state.username}`);
 
   // Helper to check if the user is logged in or not
   const loggedIn = () => {

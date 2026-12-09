@@ -67,6 +67,7 @@ export const Login = (props) => {
             id="username"
             name="username"
             type="text"
+            autoComplete="username"
             placeholder="Username"
             value={username}
             onChange={(ev) => setUser(ev.target.value.toLowerCase())}
@@ -77,6 +78,7 @@ export const Login = (props) => {
             id="password"
             name="password"
             type="password"
+            autoComplete="current-password"
             placeholder="Password"
             value={password}
             onChange={(ev) => setPass(ev.target.value)}

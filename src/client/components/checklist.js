@@ -46,6 +46,11 @@ export const checks = [
     text: "Press it when an ace or the next card of a suit is showing. Every card that can go up does, one move at a time.",
   },
   {
+    key: "undo",
+    title: "Undo and redo",
+    text: "Undo takes moves back, all the way to the deal if you like, and Redo plays them again. Ctrl+Z and Ctrl+Y work too. A new move clears what was waiting to be redone.",
+  },
+  {
     key: "end",
     title: "Reach the end",
     text: "Win to see your moves and time, or run out of useful moves and get asked whether to end the game. Play it out makes real moves for you, quickly, until one happens.",

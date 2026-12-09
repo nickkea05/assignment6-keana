@@ -12,7 +12,7 @@ import {
   useTransform,
   useVelocity,
 } from "motion/react";
-import { Pile } from "./pile.js";
+import { Board, BoardLayout, emptyPiles, pilesFrom } from "./board.js";
 import { Shuffle } from "./shuffle.js";
 import { EndScreen } from "./end-screen.js";
 import {
@@ -29,32 +29,32 @@ import {
   nextFoundationMove,
   nextTableauMove,
 } from "../../shared/klondike.js";
-import { colors, lift, radius } from "../theme.js";
-
-const CardRow = styled.div`
-  position: relative;
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  justify-content: center;
-  align-items: flex-start;
-  margin-bottom: 2em;
-`;
-
-// Room under the tableau for its tallest possible pile: 6 face-down and
-// 12 face-up offsets below the first card, about a third of the row's width
-const TableauRow = styled(CardRow)`
-  margin-bottom: 0;
-  padding-bottom: 34%;
-`;
+import { colors } from "../theme.js";
 
 const QuitButton = styled.button`
   ${ghostButton};
+  padding: 0 12px;
 `;
 
-const CardRowGap = styled.div`
-  flex-grow: 2;
-`;
+// A curved arrow pointing back, mirrored for redo
+const StepIcon = ({ $flip }) => (
+  <svg
+    width="15"
+    height="15"
+    viewBox="0 0 16 16"
+    aria-hidden="true"
+    style={$flip ? { transform: "scaleX(-1)" } : undefined}
+  >
+    <path
+      d="M6 3.5 2.5 7 6 10.5M3 7h6.5a4 4 0 0 1 0 8H8"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
 
 const GameControls = styled.div`
   display: flex;
@@ -74,21 +74,6 @@ const Hint = styled.span`
 
 const GameBase = styled.div``;
 
-const Board = styled.div`
-  position: relative;
-  padding: 28px 20px;
-  background:
-    radial-gradient(
-      70% 45% at 50% 0%,
-      rgba(86, 177, 255, 0.08),
-      transparent 70%
-    ),
-    ${colors.surface};
-  border-radius: ${radius.panel};
-  box-shadow: ${lift.panel};
-  user-select: none;
-`;
-
 // Order in which piles are dealt in, for staggering the deal animation
 const dealOrder = {
   pile1: 0,
@@ -102,45 +87,19 @@ const dealOrder = {
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const pilesFrom = (data) => ({
-  pile1: data.pile1,
-  pile2: data.pile2,
-  pile3: data.pile3,
-  pile4: data.pile4,
-  pile5: data.pile5,
-  pile6: data.pile6,
-  pile7: data.pile7,
-  stack1: data.stack1,
-  stack2: data.stack2,
-  stack3: data.stack3,
-  stack4: data.stack4,
-  draw: data.draw,
-  discard: data.discard,
-});
-
 const toMoveCard = ({ suit, value }) => ({ suit, value });
 
 export const Game = () => {
   const { id } = useParams();
-  let [state, setState] = useState({
-    pile1: [],
-    pile2: [],
-    pile3: [],
-    pile4: [],
-    pile5: [],
-    pile6: [],
-    pile7: [],
-    stack1: [],
-    stack2: [],
-    stack3: [],
-    stack4: [],
-    draw: [],
-    discard: [],
-  });
+  let [state, setState] = useState(emptyPiles);
   let [drawCount, setDrawCount] = useState(1);
   let [back, setBack] = useState("green");
   let [moves, setMoves] = useState(0);
   let [score, setScore] = useState(0);
+  let [history, setHistory] = useState({ canUndo: false, canRedo: false });
+  const stepping = useRef(false);
+  // Latest keyboard handler, so the window listener sees current state
+  const onKey = useRef(() => {});
   // loading -> (shuffling for a new game) -> dealing -> ready
   let [phase, setPhase] = useState("loading");
   // First click of a move: { src: pile name, index: position of the clicked card }
@@ -186,6 +145,7 @@ export const Game = () => {
       setScore(data.score || 0);
       setClock({ start: data.start || Date.now(), end: data.end || null });
       setActive(data.active !== false);
+      setHistory({ canUndo: !!data.canUndo, canRedo: !!data.canRedo });
       setPhase(data.moves === 0 ? "shuffling" : "dealing");
     };
     getGameState().then();
@@ -199,9 +159,7 @@ export const Game = () => {
   }, [phase, tick]);
 
   useEffect(() => {
-    const onKeyDown = (ev) => {
-      if (ev.key === "Escape") setSelection(null);
-    };
+    const onKeyDown = (ev) => onKey.current(ev);
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
@@ -227,8 +185,9 @@ export const Game = () => {
         const piles = pilesFrom(data);
         onApply?.();
         setState(piles);
-        setMoves((count) => count + 1);
+        setMoves(data.moves);
         setScore(data.score);
+        setHistory({ canUndo: data.canUndo, canRedo: data.canRedo });
         return piles;
       }
       // On error the prior state is still what is rendered
@@ -237,6 +196,34 @@ export const Game = () => {
       console.log(`Move failed: ${err}`);
     }
     return null;
+  };
+
+  /**
+   * Step back one move, or forward through undone moves, as the server
+   * records it
+   *
+   * @param {direction} "undo" or "redo"
+   */
+  const stepHistory = async (direction) => {
+    if (stepping.current) return;
+    stepping.current = true;
+    setSelection(null);
+    try {
+      const response = await fetch(`/v1/game/${id}/${direction}`, {
+        method: "PUT",
+      });
+      const data = await response.json();
+      if (response.ok) {
+        setState(pilesFrom(data));
+        setMoves(data.moves);
+        setScore(data.score);
+        setHistory({ canUndo: data.canUndo, canRedo: data.canRedo });
+        if (direction === "redo") tick("undo");
+      } else console.log(`${direction} rejected: ${data.error}`);
+    } catch (err) {
+      console.log(`${direction} failed: ${err}`);
+    }
+    stepping.current = false;
   };
 
   // Play every available move onto the foundations, one validated move at a
@@ -470,6 +457,24 @@ export const Game = () => {
           ? "stuck"
           : null;
   const over = won || ended;
+  const canStep =
+    phase === "ready" && !autoplaying && !over && !dragged && !confirming;
+
+  onKey.current = (ev) => {
+    if (ev.key === "Escape") return setSelection(null);
+    if (!(ev.ctrlKey || ev.metaKey)) return;
+    const key = ev.key.toLowerCase();
+    const direction =
+      key === "y" || (key === "z" && ev.shiftKey)
+        ? "redo"
+        : key === "z"
+          ? "undo"
+          : null;
+    if (!direction) return;
+    ev.preventDefault();
+    if (canStep && history[direction === "undo" ? "canUndo" : "canRedo"])
+      stepHistory(direction);
+  };
 
   useEffect(() => {
     if (endKind && endKind !== "confirm") tick("end");
@@ -516,6 +521,28 @@ export const Game = () => {
         </Chip>
         {hint ? <Hint role="status">{hint}</Hint> : null}
         <QuitButton
+          id="undoBtn"
+          title="Undo (Ctrl+Z)"
+          disabled={!canStep || !history.canUndo}
+          onClick={(ev) => {
+            ev.stopPropagation();
+            stepHistory("undo");
+          }}
+        >
+          <StepIcon /> Undo
+        </QuitButton>
+        <QuitButton
+          id="redoBtn"
+          title="Redo (Ctrl+Y)"
+          disabled={!canStep || !history.canRedo}
+          onClick={(ev) => {
+            ev.stopPropagation();
+            stepHistory("redo");
+          }}
+        >
+          Redo <StepIcon $flip />
+        </QuitButton>
+        <QuitButton
           id="endGameBtn"
           disabled={phase !== "ready" || autoplaying || over}
           onClick={(ev) => {
@@ -553,30 +580,13 @@ export const Game = () => {
               confirming ? setConfirming(false) : setKeptPlayingAt(moves)
             }
             onEnd={endGame}
+            results={`/results/${id}`}
           />
         ) : null}
-        <CardRow>
-          <Pile {...pileProps("stack1")} spacing={0} label="A" />
-          <Pile {...pileProps("stack2")} spacing={0} label="A" />
-          <Pile {...pileProps("stack3")} spacing={0} label="A" />
-          <Pile {...pileProps("stack4")} spacing={0} label="A" />
-          <CardRowGap />
-          <Pile
-            {...pileProps("draw")}
-            spacing={0}
-            label={dealt && state.discard.length ? "↻" : undefined}
-          />
-          <Pile {...pileProps("discard")} spacing={0} />
-        </CardRow>
-        <TableauRow>
-          <Pile {...pileProps("pile1")} label="K" />
-          <Pile {...pileProps("pile2")} label="K" />
-          <Pile {...pileProps("pile3")} label="K" />
-          <Pile {...pileProps("pile4")} label="K" />
-          <Pile {...pileProps("pile5")} label="K" />
-          <Pile {...pileProps("pile6")} label="K" />
-          <Pile {...pileProps("pile7")} label="K" />
-        </TableauRow>
+        <BoardLayout
+          pileProps={pileProps}
+          drawLabel={dealt && state.discard.length ? "?" : undefined}
+        />
       </Board>
       <ChecklistSection
         done={checked}

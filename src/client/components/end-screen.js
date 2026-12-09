@@ -89,6 +89,13 @@ const Primary = styled(NavLink)`
   height: 44px;
 `;
 
+const ResultsLink = styled(NavLink)`
+  display: inline-block;
+  margin-top: 14px;
+  color: ${colors.muted};
+  font-size: 13px;
+`;
+
 const Secondary = styled(NavLink)`
   ${secondaryButton};
   height: 44px;
@@ -134,7 +141,15 @@ const ActionButton = styled.button`
  * @param {onKeep} Stuck or confirm: close the prompt and keep playing
  * @param {onEnd} Stuck or confirm: end the game on the server
  */
-export const EndScreen = ({ kind, moves, elapsed, up, onKeep, onEnd }) => {
+export const EndScreen = ({
+  kind,
+  moves,
+  elapsed,
+  up,
+  onKeep,
+  onEnd,
+  results,
+}) => {
   const won = kind === "won";
   const [title, text] = copy[kind];
   return (
@@ -192,10 +207,17 @@ export const EndScreen = ({ kind, moves, elapsed, up, onKeep, onEnd }) => {
             </ActionButton>
           </Actions>
         ) : (
-          <Actions>
-            <Secondary to="/">Back to lobby</Secondary>
-            <Primary to="/start">New game</Primary>
-          </Actions>
+          <>
+            <Actions>
+              <Secondary to="/">Back to lobby</Secondary>
+              <Primary to="/start">New game</Primary>
+            </Actions>
+            {results ? (
+              <ResultsLink id="resultsLink" to={results}>
+                See every move
+              </ResultsLink>
+            ) : null}
+          </>
         )}
       </Box>
     </Overlay>

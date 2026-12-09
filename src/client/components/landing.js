@@ -611,9 +611,24 @@ const checks = [
     shortcuts: [{ label: "Deal now" }],
   },
   {
+    title: "Undo and redo",
+    text: "Undo takes moves back, all the way to the deal, and Redo plays them again (Ctrl+Z and Ctrl+Y work too). Each step is saved on the server. A new move clears what was waiting to be redone.",
+    shortcuts: [{ label: "Deal now" }],
+  },
+  {
     title: "End of game",
     text: "Get all 52 cards to the foundations (Autocomplete finishes the last ones) to see your moves and time. If no useful move is left, the game asks whether to end it. Play it out, on the game's checklist, makes real moves quickly until one happens.",
     shortcuts: [{ label: "Deal now" }],
+  },
+  {
+    title: "Results and replay",
+    text: "Open Results on any game in your profile. Every move is listed, and clicking one shows the board right after it.",
+    shortcuts: [{ label: "Your games", to: "profile" }],
+  },
+  {
+    title: "GitHub login",
+    text: "Log out, then use Continue with GitHub. A first visit makes an account from your GitHub profile without asking you anything.",
+    shortcuts: [{ label: "Log in", to: "/login" }],
   },
   {
     title: "Edit profile",
@@ -784,7 +799,16 @@ export const Landing = ({ user = "" }) => {
               <Shortcuts>
                 {check.shortcuts.map((s) =>
                   s.to ? (
-                    <ShortcutLink key={s.label} to={s.to}>
+                    <ShortcutLink
+                      key={s.label}
+                      to={
+                        s.to !== "profile"
+                          ? s.to
+                          : user
+                            ? `/profile/${user}`
+                            : "/login"
+                      }
+                    >
                       {s.label}
                     </ShortcutLink>
                   ) : (

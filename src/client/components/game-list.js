@@ -44,6 +44,11 @@ const Game = ({ game }) => {
       <td className="mono">{game.moves}</td>
       <td className="mono">{game.score}</td>
       <td style={{ textTransform: "capitalize" }}>{game.game}</td>
+      <td>
+        <NavLink className="resultsLink" to={`/results/${game.id}`}>
+          Results
+        </NavLink>
+      </td>
     </tr>
   );
 };
@@ -106,6 +111,7 @@ export const GameList = ({ games, toCreateGame }) => {
             <th>Moves</th>
             <th>Score</th>
             <th>Game Type</th>
+            <th />
           </tr>
         </thead>
         <tbody>{gameList}</tbody>

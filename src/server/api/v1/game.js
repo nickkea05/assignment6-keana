@@ -81,6 +81,111 @@ export default (app) => {
   const Move = mongoose.model("Move");
   const User = mongoose.model("User");
 
+  // The latest move still in play, and the next one waiting to be redone
+  const lastPlayed = (game) =>
+    Move.findOne({ game, undone: { $ne: true } }).sort({ _id: -1 });
+  const nextUndone = (game) =>
+    Move.findOne({ game, undone: true }).sort({ _id: 1 });
+
+  /**
+   * Whether the game can step back or forward. Moves made before undo
+   * existed have no saved board, so they cannot be undone.
+   *
+   * @param {game} Id of the game
+   * @return {{ canUndo, canRedo }}
+   */
+  const history = async (game) => {
+    const [last, next] = await Promise.all([
+      lastPlayed(game),
+      nextUndone(game),
+    ]);
+    return { canUndo: !!last?.before, canRedo: !!next };
+  };
+
+  /**
+   * Step a game back one move, or forward through moves it undid
+   *
+   * @param {direction} "undo" or "redo"
+   * @return {Express handler sending 200 with the new state, score, move count and history}
+   */
+  const step = (direction) => async (req, res) => {
+    if (!req.session.user)
+      return res.status(401).send({ error: "unauthorized" });
+    try {
+      const game = await Game.findById(req.params.id);
+      if (!game)
+        return res
+          .status(404)
+          .send({ error: `unknown game: ${req.params.id}` });
+      if (String(game.owner) !== String(req.session.user._id))
+        return res.status(403).send({ error: "forbidden" });
+      if (!game.active)
+        return res.status(400).send({ error: "game is no longer active" });
+
+      const undo = direction === "undo";
+      const move = undo
+        ? await lastPlayed(game._id)
+        : await nextUndone(game._id);
+      if (!move || !move.before)
+        return res.status(400).send({ error: `nothing to ${direction}` });
+
+      game.state = undo ? move.before : move.after;
+      game.score = undo ? move.scoreBefore : move.scoreAfter;
+      game.moves += undo ? -1 : 1;
+      move.undone = undo;
+      await Promise.all([game.save(), move.save()]);
+      res.status(200).send({
+        ...game.state.toJSON(),
+        score: game.score,
+        moves: game.moves,
+        ...(await history(game._id)),
+      });
+    } catch (err) {
+      if (err.name === "CastError")
+        return res
+          .status(404)
+          .send({ error: `unknown game: ${req.params.id}` });
+      console.log(`Game.${direction} failure: ${err}`);
+      res.status(500).send({ error: `failure trying to ${direction}` });
+    }
+  };
+
+  /**
+   * The board on either side of one move, for replaying it on the results page
+   *
+   * @param {req.params.id} Id of the game
+   * @param {req.params.move} Id of the move
+   * @return {200 with { before, after, score }, or 404}
+   */
+  app.get("/v1/game/:id/move/:move", async (req, res) => {
+    try {
+      const move = await Move.findOne({
+        _id: req.params.move,
+        game: req.params.id,
+      });
+      if (!move?.after)
+        return res
+          .status(404)
+          .send({ error: `no saved board for move: ${req.params.move}` });
+      res.status(200).send({
+        before: move.before,
+        after: move.after,
+        score: move.scoreAfter,
+      });
+    } catch (err) {
+      res.status(404).send({ error: `unknown move: ${req.params.move}` });
+    }
+  });
+
+  /**
+   * Undo the latest move, or redo the next undone one
+   *
+   * @param {req.params.id} Id of the game
+   * @return {200 with the new state, or 400 if there is nothing to step to}
+   */
+  app.put("/v1/game/:id/undo", step("undo"));
+  app.put("/v1/game/:id/redo", step("redo"));
+
   /**
    * Create a new game
    *
@@ -167,10 +272,21 @@ export default (app) => {
             state.stack2.length +
             state.stack3.length +
             state.stack4.length);
+        Object.assign(results, await history(game._id));
         // Do we need to grab the moves
         if (req.query.moves === "") {
-          const moves = await Move.find({ game: req.params.id });
-          state.moves = moves.map((move) => filterMoveForResults(move));
+          const query = { game: req.params.id, undone: { $ne: true } };
+          const [moves, replayable] = await Promise.all([
+            Move.find(query)
+              .select("-before -after")
+              .sort({ _id: 1 })
+              .populate("user", "username"),
+            Move.find({ ...query, after: { $exists: true } }).distinct("_id"),
+          ]);
+          const saved = new Set(replayable.map(String));
+          state.moves = moves.map((move) =>
+            filterMoveForResults(move, saved.has(String(move._id))),
+          );
         }
         res.status(200).send(Object.assign({}, results, state));
       }
@@ -222,6 +338,7 @@ export default (app) => {
       }
 
       const before = game.state.toJSON();
+      const scoreBefore = game.score;
       game.score = Math.max(
         0,
         game.score + scoreMove(before, move, result.state, game.drawCount),
@@ -234,14 +351,26 @@ export default (app) => {
         game.end = Date.now();
       }
       await game.save();
+      // A new move replaces anything that was waiting to be redone
+      await Move.deleteMany({ game: game._id, undone: true });
       await new Move({
         user: req.session.user._id,
         game: game._id,
         cards: move.cards.map((card) => ({ ...card, up: true })),
         src: move.src,
         dst: move.dst,
+        before,
+        after: result.state,
+        scoreBefore,
+        scoreAfter: game.score,
       }).save();
-      res.status(200).send({ ...result.state, score: game.score });
+      res.status(200).send({
+        ...result.state,
+        score: game.score,
+        moves: game.moves,
+        canUndo: true,
+        canRedo: false,
+      });
     } catch (err) {
       if (err.name === "CastError")
         return res

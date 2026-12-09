@@ -198,6 +198,20 @@ export const filterGameForProfile = (game) => ({
   winner: game.winner,
 });
 
-export const filterMoveForResults = (move) => ({
-  ...move,
+/**
+ * What the results page lists for a move. The boards themselves are
+ * fetched one at a time when a move is clicked.
+ *
+ * @param {move} Move document, with its user populated
+ * @param {replayable} Whether the boards around the move were saved
+ * @return {{ id, date, player, cards, src, dst, replayable }}
+ */
+export const filterMoveForResults = (move, replayable) => ({
+  id: move._id,
+  date: move.date,
+  player: move.user?.username || "",
+  cards: move.cards.map(({ suit, value }) => ({ suit, value })),
+  src: move.src,
+  dst: move.dst,
+  replayable,
 });

@@ -6,7 +6,7 @@ const Schema = mongoose.Schema;
 import CardState from "./card_state.js";
 
 /* Schema for overall solitaire game state */
-const KlondykeGameState = new Schema(
+export const KlondykeGameState = new Schema(
   {
     pile1: { type: [CardState] },
     pile2: { type: [CardState] },
